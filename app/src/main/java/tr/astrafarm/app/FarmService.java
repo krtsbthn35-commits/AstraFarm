@@ -59,7 +59,7 @@ public final class FarmService extends AccessibilityService {
     @Override protected void onServiceConnected(){super.onServiceConnected();instance=this;wm=(WindowManager)getSystemService(WINDOW_SERVICE);prefs=new Prefs(this);h.post(pollTask);}
     @Override public void onAccessibilityEvent(AccessibilityEvent event){if(event==null||prefs==null)return;reconcile();}
     @Override public void onInterrupt(){emergencyStop("Hizmet kesildi");abortCapture();}
-    @Override public void onDestroy(){h.removeCallbacksAndMessages(null);running=false;generation++;abortCapture();hidePanel();instance=null;super.onDestroy();}
+    @Override public void onDestroy(){reader.close();h.removeCallbacksAndMessages(null);running=false;generation++;abortCapture();hidePanel();instance=null;super.onDestroy();}
     private long now(){return SystemClock.elapsedRealtime();}
     private int dp(float x){return (int)(getResources().getDisplayMetrics().density*x+.5f);}
     private int[] displaySize(){DisplayMetrics d=new DisplayMetrics();wm.getDefaultDisplay().getRealMetrics(d);return new int[]{d.widthPixels,d.heightPixels};}
@@ -85,8 +85,8 @@ public final class FarmService extends AccessibilityService {
     }
     private boolean safe(){int[] s=displaySize();return FarmLogic.canContinue(gameForeground(),interactive(),locked(),s[0]==screenW&&s[1]==screenH);}
     private void reconcile(){
-        if(prefs==null)return;boolean visible=gameForeground()&&interactive()&&!locked()&&prefs.consent();
-        if(!visible){if(running)emergencyStop("Oyun ön planda değil");if(captureKey!=null||captureRoute>=0)abortCapture();hidePanel();return;}
+        if(prefs==null)return;boolean visible=prefs.consent()&&interactive()&&!locked()&&gameForeground();
+        if(!visible){if(previewing){previewing=false;generation++;}if(running)emergencyStop("Oyun ön planda değil");if(captureKey!=null||captureRoute>=0)abortCapture();hidePanel();return;}
         if(running&&!safe())emergencyStop("Ekran boyutu değişti");
         if(captureKey==null&&captureRoute<0&&!recordingDispatch&&panel==null)showPanel();
     }
@@ -98,7 +98,7 @@ public final class FarmService extends AccessibilityService {
         if(panel!=null||!gameForeground())return;
         panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(5),dp(4),dp(5),dp(4));panel.setBackground(background(0xe9192533,12));
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);TextView title=label("✦ ASTRA",13,MINT);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);title.setPadding(dp(8),0,dp(8),0);row.addView(title);
-        addBtn(row,"▶ Başlat",this::startRun);addBtn(row,"■ Dur",()->emergencyStop("Kullanıcı durdurdu"));addBtn(row,"Kurulum",()->{expanded=!expanded;setupArea.setVisibility(expanded?View.VISIBLE:View.GONE);});panel.addView(row);
+        addBtn(row,"Oku",this::preview);addBtn(row,"▶ Başlat",this::startRun);addBtn(row,"■ Dur",()->emergencyStop("Kullanıcı durdurdu"));addBtn(row,"Kurulum",()->{if(running)return;expanded=!expanded;setupArea.setVisibility(expanded?View.VISIBLE:View.GONE);});panel.addView(row);
         status=label(lastStatus,12,TEXT);status.setPadding(dp(9),dp(2),dp(9),dp(3));panel.addView(status);
         setupArea=new LinearLayout(this);setupArea.setOrientation(LinearLayout.VERTICAL);
         LinearLayout r1=new LinearLayout(this);for(int i=0;i<Prefs.SKILLS;i++){final int k=i;addBtn(r1,"B"+(i+1),()->startCalibration("skill"+k));}addBtn(r1,"Saldırı",()->startCalibration("attack"));addBtn(r1,"Can",()->startCalibration("hpLeft"));setupArea.addView(r1);
@@ -110,14 +110,29 @@ public final class FarmService extends AccessibilityService {
     private void hidePanel(){if(panel!=null){try{wm.removeViewImmediate(panel);}catch(RuntimeException ignored){}panel=null;status=null;setupArea=null;}}
     private void setStatus(String s){lastStatus=s;if(status!=null)status.setText(s);}
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();setStatus(s);}
-    void emergencyStop(String message){generation++;running=false;busy=false;moving=false;h.removeCallbacks(tickTask);setStatus("Durdu · "+message);}
+    void emergencyStop(String message){
+        boolean wasRunning=running;
+        generation++;running=false;busy=false;moving=false;previewing=false;
+        h.removeCallbacks(tickTask);
+        setStatus("Durdu · "+message);
+        if(wasRunning){
+            long time=now();
+            String summary="Son oturum · "+((time-started)/1000)+" sn · "+tour+" tur · "+gestureCount+" işlem";
+            if(prefs.smart()&&session!=null)summary+="\n"+session.xpLine(time);
+            prefs.p.edit().putString("lastRun",summary+"\n"+message).apply();
+            if(!message.equals("Kullanıcı durdurdu")){
+                android.os.Vibrator vibrator=getSystemService(android.os.Vibrator.class);
+                if(vibrator!=null&&vibrator.hasVibrator())vibrator.vibrate(android.os.VibrationEffect.createOneShot(260,android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+            }
+        }
+    }
     private boolean ensureCalibration(){int[] s=displaySize();if(s[0]<=s[1]){toast("Oyunu yatay aç.");return false;}if(!prefs.bindDisplay(s[0],s[1])){toast("Ekran boyutu değişmiş. Kalibrasyonu uygulamadan temizle.");return false;}return true;}
     private void startCalibration(String key){
-        if(running)emergencyStop("Kalibrasyon");if(!gameForeground()||!ensureCalibration())return;
+        if(previewing)return;if(running)emergencyStop("Kalibrasyon");if(!gameForeground()||!ensureCalibration())return;
         captureKey=key;captureRoute=-1;pendingHpLeft=null;hidePanel();showCapture();
     }
     private void startRecording(int index){
-        if(running)emergencyStop("Rota kaydı");if(!gameForeground()||!ensureCalibration())return;
+        if(previewing)return;if(running)emergencyStop("Rota kaydı");if(!gameForeground()||!ensureCalibration())return;
         captureKey=null;captureRoute=index;recorded=new ArrayList<>();lastRecordFinished=0;hidePanel();showCapture();
     }
     private void showCapture(){
@@ -182,59 +197,141 @@ public final class FarmService extends AccessibilityService {
         }catch(RuntimeException e){return false;}
     }
     private void startRun(){
-        if(running){toast("Zaten çalışıyor");return;}if(captureKey!=null||captureRoute>=0||recordingDispatch)return;if(!prefs.consent()||!gameForeground()||!interactive()||locked())return;
+        if(previewing)return;if(running){toast("Zaten çalışıyor");return;}if(captureKey!=null||captureRoute>=0||recordingDispatch)return;if(!prefs.consent()||!gameForeground()||!interactive()||locked())return;
         int[] size=displaySize();if(size[0]<=size[1]||!prefs.displayMatches(size[0],size[1])){toast("Önce yatay ekranda kalibrasyon yap.");return;}screenW=size[0];screenH=size[1];
         int count=0;for(int i=0;i<Prefs.SKILLS;i++){skills[i]=prefs.point("skill"+i);skillEnabled[i]=prefs.skillEnabled(i);if(skillEnabled[i]){count++;if(skills[i]==null){toast("Beceri "+(i+1)+" noktasını Kurulum’dan seç.");return;}}}
         attackPoint=prefs.point("attack");if(prefs.attackEnabled()&&attackPoint==null){toast("Saldırı noktasını seç.");return;}
         if(count==0&&!prefs.attackEnabled()){toast("En az bir beceri veya saldırı etkin olmalı.");return;}
         routes.clear();for(int i=0;i<3;i++)routes.add(prefs.route(i));if(prefs.routeEnabled()&&!FarmLogic.routeComplete(prefs.routeSizes())){toast("Üç geçişi sırayla kaydet.");return;}
-        hpLeft=prefs.point("hpLeft");hpRight=prefs.point("hpRight");if(prefs.hpEnabled()&&(hpLeft==null||hpRight==null)){toast("Önce Can kalibrasyonu yap.");return;}
+        hpLeft=prefs.point("hpLeft");hpRight=prefs.point("hpRight");
         // Keep the panel compact before playback so it cannot cover calibrated controls.
         expanded=false;if(setupArea!=null)setupArea.setVisibility(View.GONE);
-        generation++;running=true;busy=false;moving=false;room=0;tour=0;gestureCount=0;started=roomStarted=now();nextAttack=started;nextHealth=started;for(int i=0;i<due.length;i++)due[i]=started+i*160;setStatus("Çalışıyor · Oda A");schedule(200);
+        session=new Session();nextGuard=0;lastAction=0;requestAt=0;generation++;running=true;busy=false;moving=false;room=0;tour=0;gestureCount=0;started=roomStarted=now();nextAttack=started;nextHealth=started;for(int i=0;i<due.length;i++)due[i]=started+i*160;setStatus("Çalışıyor · Oda A");schedule(200);
     }
     private void schedule(long ms){h.removeCallbacks(tickTask);if(running)h.postDelayed(tickTask,Math.max(50,ms));}
-    private void tick(){
-        if(!running)return;if(!safe()||!prefs.consent()){emergencyStop("Güvenli ön plan kontrolü");return;}
-        long t=now();if(t-started>=prefs.maxMinutes()*60000L){emergencyStop("Süre doldu");return;}
-        if(busy){schedule(200);return;}
-        if(prefs.hpEnabled()&&t>=nextHealth){checkHealth();return;}
-        if(moving){
-            if(t<routeNextAt){schedule(Math.min(250,routeNextAt-t));return;}
-            List<RouteStep> seg=routes.get(room);if(routeStep>=seg.size()){room=FarmLogic.nextRoom(room);if(room==0)tour++;moving=false;roomStarted=t;setStatus("Çalışıyor · Oda "+(char)('A'+room)+" · Tur "+tour);schedule(100);return;}
-            RouteStep step=seg.get(routeStep);runGesture(step.path,step.durationMs,()->{routeStep++;routeNextAt=now()+(routeStep<seg.size()?seg.get(routeStep).delayMs:prefs.routeTail(room));});return;
+    private final FrameReader reader=new FrameReader();
+    private Session session;
+    private long nextGuard,settleAt,lastAction,requestAt;
+    private int[] beforeMove;
+    private boolean previewing;
+    private String phase(){return moving?Prefs.ROUTES[room]:"Oda "+(char)('A'+room);}
+    private void preview(){
+        if(running||previewing||!gameForeground()||!interactive()||locked())return;
+        int[] s=displaySize();
+        if(s[0]<=s[1]){toast("Yatay tam ekran gerekli");return;}
+        expanded=false;
+        if(setupArea!=null)setupArea.setVisibility(View.GONE);
+        previewing=true;
+        final int token=++generation;
+        setStatus("Ekran okunuyor…");
+        reader.read(this,s[0],s[1],prefs.point("hpLeft"),prefs.point("hpRight"),v->{
+            previewing=false;
+            if(token!=generation||!gameForeground())return;
+            if(v==null||!v.hud){setStatus("HUD okunamadı · yatay görünümü denetle");return;}
+            String xp=v.xp<0?"—":String.format(java.util.Locale.ROOT,"%.1f%%",v.xp/10.);
+            setStatus("Can %"+v.hp+"   ·   EXP "+xp+"   ·   "+(v.menu?"Menü açık":v.enemies?"Yakın hedef":"Hedef yok"));
+        });
+        h.postDelayed(()->{if(token==generation&&previewing){previewing=false;generation++;setStatus("Ekran yanıt vermedi");}},4500);
+    }
+    private void sample(){
+        final int token=generation;
+        busy=true;requestAt=now();
+        reader.read(this,screenW,screenH,hpLeft,hpRight,v->{
+            if(token!=generation||!running)return;
+            busy=false;requestAt=0;
+            if(!safe()){emergencyStop("Oyun odağı kayboldu");return;}
+            if(v==null){emergencyStop("Ekran alınamadı");return;}
+            long time=now();
+            String reason=session.observe(time,v,prefs.hpLimit());
+            if(reason!=null){emergencyStop(reason);return;}
+            if(moving)session.movement(beforeMove);
+            nextHealth=time+1650;
+            setStatus(phase()+" · Tur "+tour+" · Can %"+session.hp+" · "+
+                (moving?"Geçiş":session.enemies?"Hedef var":"Bekle")+"\n"+session.xpLine(time));
+            schedule(60);
+        });
+    }
+    private void depart(long t){
+        moving=true;routeStep=0;settleAt=0;
+        beforeMove=session.terrain;
+        routeNextAt=t+routes.get(room).get(0).delayMs;
+        setStatus((session.retried?"Tekrar · ":"Geçiş · ")+phase());
+        schedule(80);
+    }
+    private void routeTick(long t){
+        if(t<routeNextAt){schedule(Math.min(250,routeNextAt-t));return;}
+        List<RouteStep> seg=routes.get(room);
+        if(routeStep<seg.size()){
+            RouteStep step=seg.get(routeStep);
+            runGesture(step.path,step.durationMs,()->{
+                routeStep++;
+                routeNextAt=now()+(routeStep<seg.size()?seg.get(routeStep).delayMs:prefs.routeTail(room));
+            });
+            return;
         }
-        if(prefs.routeEnabled()&&t-roomStarted>=FarmLogic.roomMs(prefs.roomSeconds(room))){moving=true;routeStep=0;routeNextAt=t+routes.get(room).get(0).delayMs;setStatus("Geçiş · "+Prefs.ROUTES[room]+" · Tur "+tour);schedule(50);return;}
-        int skill=FarmLogic.nextSkill(t,due,skillEnabled);if(skill!=FarmLogic.NO_SKILL){runGesture(Collections.singletonList(skills[skill]),65,()->due[skill]=now()+FarmLogic.cooldownMs(prefs.cd(skill)));return;}
-        if(prefs.attackEnabled()&&t>=nextAttack){runGesture(Collections.singletonList(attackPoint),70,()->nextAttack=now()+700);return;}
-        setStatus("Çalışıyor · Oda "+(char)('A'+room)+" · Tur "+tour+" · "+gestureCount+" işlem");schedule(180);
+        if(prefs.smart()){
+            if(settleAt==0){settleAt=t;nextHealth=Math.min(nextHealth,Math.max(t,session.sampledAt+800));schedule(100);return;}
+            if(session.sampledAt<settleAt){schedule(120);return;}
+            int result=session.arrival();
+            if(result==0&&prefs.retry()){depart(t);return;}
+            if(result<=0){emergencyStop("Geçiş doğrulanamadı · "+phase());return;}
+        }
+        room=FarmLogic.nextRoom(room);
+        if(room==0)tour++;
+        moving=false;roomStarted=t;session.newRoom();
+        if(prefs.smart())nextHealth=Math.max(t,session.sampledAt+800);
+        setStatus("Varış · "+phase()+" · Tur "+tour);
+        schedule(150);
+    }
+    private void tick(){
+        if(!running)return;
+        if(!safe()||!prefs.consent()){emergencyStop("Oyun ön planda değil");return;}
+        long t=now();
+        if(t-started>=prefs.maxMinutes()*60000L){emergencyStop("Süre doldu");return;}
+        if(t>=nextGuard){
+            nextGuard=t+2500;
+            String reason=DeviceGuard.inspect(this,prefs);
+            if(reason!=null){emergencyStop(reason);return;}
+        }
+        if(busy){
+            if(requestAt>0&&t-requestAt>4500)emergencyStop("Ekran yanıt vermedi");
+            else schedule(200);
+            return;
+        }
+        boolean smart=prefs.smart();
+        if(smart&&t>=nextHealth){sample();if(running&&busy)schedule(220);return;}
+        if(moving){routeTick(t);return;}
+        long elapsed=t-roomStarted,target=FarmLogic.roomMs(prefs.roomSeconds(room));
+        if(prefs.routeEnabled()){
+            if(smart?session.leave(elapsed,target):elapsed>=target){depart(t);return;}
+            if(smart&&session.timeout(elapsed,target)){emergencyStop("Oda temizlenemedi · "+phase());return;}
+        }
+        if(smart&&(!session.enemies||session.sampledAt<roomStarted)){schedule(180);return;}
+        if(t-lastAction<650){schedule(100);return;}
+        int skill=FarmLogic.nextSkill(t,due,skillEnabled);
+        if(skill!=FarmLogic.NO_SKILL){
+            runGesture(Collections.singletonList(skills[skill]),65,()->{
+                lastAction=now();due[skill]=lastAction+FarmLogic.cooldownMs(prefs.cd(skill));
+            });
+            return;
+        }
+        if(prefs.attackEnabled()&&t>=nextAttack){
+            runGesture(Collections.singletonList(attackPoint),70,()->{lastAction=now();nextAttack=lastAction+700;});
+            return;
+        }
+        if(!smart)setStatus(phase()+" · Tur "+tour+" · "+gestureCount+" işlem");
+        schedule(180);
     }
     private void runGesture(List<Point> path,long duration,Runnable success){
         if(!safe()){emergencyStop("Oyun odağı kayboldu");return;}final int gen=generation;busy=true;
         boolean accepted=sendGesture(path,duration,()->{if(gen!=generation||!running)return;busy=false;gestureCount++;success.run();schedule(120);},()->{if(gen==generation)emergencyStop("Dokunma iptal edildi");});
         if(!accepted)emergencyStop("Dokunma reddedildi");
-    }
-    private void checkHealth(){
-        final int gen=generation;busy=true;nextHealth=now()+4000;
-        try{takeScreenshot(Display.DEFAULT_DISPLAY,getMainExecutor(),new TakeScreenshotCallback(){
-            @Override public void onSuccess(ScreenshotResult result){
-                HardwareBuffer buffer=result.getHardwareBuffer();Bitmap sw=null,hardware=null;
-                try{
-                    if(gen!=generation||!running)return;
-                    hardware=Bitmap.wrapHardwareBuffer(buffer,result.getColorSpace());if(hardware==null)throw new IllegalStateException();sw=hardware.copy(Bitmap.Config.ARGB_8888,false);if(sw==null)throw new IllegalStateException();
-                    if(sw.getWidth()!=screenW||sw.getHeight()!=screenH){emergencyStop("HUD ekran boyutu farklı");return;}
-                    int pct=healthEstimate(sw,hpLeft,hpRight);if(pct<prefs.hpLimit()){emergencyStop("Can düşük / HUD okunamadı (%"+pct+")");return;}
-                    busy=false;schedule(100);
-                }catch(RuntimeException e){if(gen==generation)emergencyStop("Can ekranı okunamadı");}finally{if(sw!=null)sw.recycle();if(hardware!=null)hardware.recycle();buffer.close();}
-            }
-            @Override public void onFailure(int errorCode){if(gen==generation)emergencyStop("Can kontrolü desteklenmiyor ("+errorCode+")");}
-        });}catch(RuntimeException e){emergencyStop("Can kontrolü açılamadı");}
-    }
-    private int healthEstimate(Bitmap b,Point a,Point z){
-        int filled=0;int samples=60;
-        for(int i=0;i<samples;i++){float f=(i+.5f)/samples;int x=Math.max(0,Math.min(b.getWidth()-1,Math.round((a.x+(z.x-a.x)*f)*(b.getWidth()-1))));int y=Math.round((a.y+(z.y-a.y)*f)*(b.getHeight()-1));int radius=Math.max(1,b.getHeight()/500);boolean red=false;
-            for(int dy=-radius;dy<=radius;dy++){int color=b.getPixel(x,Math.max(0,Math.min(b.getHeight()-1,y+dy)));int r=Color.red(color),g=Color.green(color),bl=Color.blue(color);if(r>90&&r>g*1.35&&r>bl*1.2){red=true;break;}}
-            if(red)filled++;
-        }return (filled*100)/samples;
+        else if(running&&busy){
+            final int stepNumber=gestureCount;
+            schedule(250);
+            h.postDelayed(()->{
+                if(running&&gen==generation&&gestureCount==stepNumber&&busy)emergencyStop("Hareket tamamlanamadı");
+            },duration+3000);
+        }
     }
 }

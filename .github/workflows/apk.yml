@@ -27,16 +27,16 @@ jobs:
           gradle --no-daemon --console=plain :app:assembleDebug
       - name: Verify installable package
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk AstraFarm.apk
+          cp app/build/outputs/apk/debug/app-debug.apk AstraFarm-v2.apk
           tools_dir=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1 | xargs dirname)
-          "$tools_dir/apksigner" verify --verbose AstraFarm.apk
-          "$tools_dir/aapt" dump badging AstraFarm.apk | grep "^package: name='tr.astrafarm.app'"
-          unzip -tq AstraFarm.apk
-          sha256sum AstraFarm.apk | tee -a "$GITHUB_STEP_SUMMARY"
+          "$tools_dir/apksigner" verify --verbose AstraFarm-v2.apk
+          "$tools_dir/aapt" dump badging AstraFarm-v2.apk | grep "^package: name='tr.astrafarm.app.v2'"
+          unzip -tq AstraFarm-v2.apk
+          sha256sum AstraFarm-v2.apk | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v6
         with:
           name: AstraFarm-APK
-          path: AstraFarm.apk
+          path: AstraFarm-v2.apk
           if-no-files-found: error
           retention-days: 7
   prerelease:
@@ -56,8 +56,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          printf '%s\n\n' 'Deneysel Android test sürümü. Gerçek telefonda denenmedi. Erişilebilirlik izni gerektirir. Yalnızca izin verilen ortamlarda kullanın.' > notes.txt
-          sha256sum AstraFarm.apk >> notes.txt
-          gh release create "v1.0-alpha.${GITHUB_RUN_NUMBER}" AstraFarm.apk \
+          printf '%s\n\n' 'Astra Farm 2 ayrı bir test uygulamasıdır. Başlatmadan önce eski hizmeti kapatın. Gerçek telefonda denenmedi. Erişilebilirlik izni gerektirir. Yalnızca izin verilen ortamlarda kullanın.' > notes.txt
+          sha256sum AstraFarm-v2.apk >> notes.txt
+          gh release create "v2.0-alpha.${GITHUB_RUN_NUMBER}" AstraFarm-v2.apk \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Astra Farm 1.0 alpha · ${GITHUB_RUN_NUMBER}" --notes-file notes.txt
+            --title "Astra Farm 2.0 alpha · ${GITHUB_RUN_NUMBER}" --notes-file notes.txt

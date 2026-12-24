@@ -7,5 +7,5 @@
         <item name="android:windowBackground">#10151D</item>
         <item name="android:colorAccent">#66D6B0</item>
     </style>
-    <string name="accessibility_description">Yalnızca Mark2 ön plandayken, kullanıcı tarafından kaydedilen dokunmaları ve rotaları uygular. Oyun dışında durur. Ekran görüntüsü yalnızca isteğe bağlı can kontrolünde cihazda işlenir.</string>
+    <string name="accessibility_description">Yalnızca Mark2 ön plandayken, kullanıcı tarafından kaydedilen dokunmaları ve rotaları uygular. Oyun dışında durur. Önizlemede ve akıllı modda ekran görüntüleri can, EXP, hareket ve hedef sinyallerini ölçmek için cihazda işlenir. Görüntüler kaydedilmez.</string>
 </resources>

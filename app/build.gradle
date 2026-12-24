@@ -3,11 +3,11 @@ android {
     namespace 'tr.astrafarm.app'
     compileSdk 35
     defaultConfig {
-        applicationId 'tr.astrafarm.app'
+        applicationId 'tr.astrafarm.app.v2'
         minSdk 30
         targetSdk 35
-        versionCode 1
-        versionName '1.0-alpha'
+        versionCode 2
+        versionName '2.0-alpha'
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

@@ -16,12 +16,15 @@ final class Prefs {
     Prefs(Context c) { p = c.getSharedPreferences("astra_farm_settings", Context.MODE_PRIVATE); }
     int cd(int i) { return p.getInt("cd"+i, DEFAULT_CD[i]); }
     boolean skillEnabled(int i) { return p.getBoolean("enabled"+i, i < 3); }
-    boolean routeEnabled() { return p.getBoolean("route", true); }
+    boolean routeEnabled() { return p.getBoolean("route", false); }
     boolean attackEnabled() { return p.getBoolean("attack", false); }
-    boolean hpEnabled() { return p.getBoolean("hp", false); }
+    boolean smart() { return p.getBoolean("smart", true); }
+    int minBattery() { return p.getInt("battery", 15); }
+    int maxTemp() { return p.getInt("temp", 42); }
+    boolean retry() { return p.getBoolean("retry", false); }
     int hpLimit() { return p.getInt("hpLimit", 22); }
     int roomSeconds(int i) { return p.getInt("room"+i, 35); }
-    int maxMinutes() { return p.getInt("minutes", 45); }
+    int maxMinutes() { return p.getInt("minutes", 5); }
     boolean consent() { return p.getBoolean("consent", false); }
     void consent(boolean value) { p.edit().putBoolean("consent", value).apply(); }
     Point point(String key) {

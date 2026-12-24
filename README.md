@@ -1,21 +1,24 @@
-# Astra Farm
+# Astra Farm 2
 
-Android 11 ve üzeri için deneysel, kullanıcı kontrollü bir dokunma otomasyonu. Yalnızca Mark2 ön plandayken çalışmak üzere tasarlanmıştır. Yapay zekâ hizmetine bağlanmaz.
+Android 11 ve üzeri için deneysel dokunma otomasyonu. Uygulama yalnızca Mark2 ön plandayken işlem göndermek için tasarlandı. Telefonda veya canlı oyun sunucusunda doğrulanmadı. Otomasyon izni yoksa kullanmayın. Hesap cezası riski bulunur.
 
-## GitHub Actions ile APK
+## İlk kullanım
 
-Actions sekmesinde **Astra Farm APK** adlı başarılı bir çalışmayı açın. **Artifacts** bölümünden **AstraFarm-APK** arşivini indirip çıkarın. İçindeki **AstraFarm.apk** test anahtarıyla imzalanır. Her yeni çalışmada imza değişebilir. Bu durumda Android önceki sürümün üstüne kuruluma izin vermeyebilir. Önceki sürümü kaldırmak yerel ayarları ve kayıtları siler.
+1. Releases bölümünden AstraFarm-v2.apk dosyasını indirin. 2. sürüm ayrı uygulama olarak kurulur. Eski Astra Farm erişilebilirlik hizmetini kapatın. Ayarlar ve rotalar kendiliğinden taşınmaz.
+2. Erişilebilirlik hizmeti etkin pencereyi kontrol eder, dokunma gönderir ve ekranı okuyabilir. Ağ durumu ve titreşim izni kullanılır. İnternet izni yoktur. Ekran görüntüleri cihazda işlenir ve kaydedilmez. Son oturum özeti ve kalibrasyon yerel olarak saklanır.
+3. İlk denemede akıllı modu açık, üç odayı kapalı bırakın. Süre 5 dk, pil alt sınırı %15, pil sıcaklığı sınırı 42 °C, can eşiği %22 olarak başlar. Bunlar değiştirilebilir deneme değerleridir. Oyunun otomatik pot ve saldırı özelliklerini kullanıcı yönetir.
+4. Yatay tam ekranda çanta ve karakter menüsünü kapatın. **Oku** ile dokunma göndermeden can, EXP ve hedef tahminini kontrol edin. Fark varsa başlatmayın. Üst paneli başlığından taşıyabilirsiniz. Sol üstteki göstergeleri veya mini haritayı örtmeyin.
+5. **Kurulum** altında B1, B2 ve B3 için ilgili becerinin merkezine dokunun. Kullanmadığınız becerileri kapatın. B4 ve ek saldırı isteğe bağlıdır. Gerçek beceri sürelerini ayarlayın. Can çubuğu farklıysa tam doluyken Can ile sol ve sağ uçlarını seçin. Ardından Başlat ve Dur ile kısa bir test yapın.
+6. Üç oda için Kurulum menüsünden A → B, B → C ve C → A yollarını tek tek kaydedin. Bir hareketi bırakınca o hareket uygulanır. Sonraki harekete başlamadan önce ekrandaki sonucu bekleyin. Varınca Bitir düğmesine basın. Her hareketi tek parmakla ve en fazla 12 saniye kaydedin. Aynı kamera ve hızla A noktasına dönüp üç oda seçeneğini etkinleştirin. Her oturum A'dan başlar.
 
-## İzinler ve sınırlar
+## Akıllı modun sınırları
 
-Uygulama erişilebilirlik hizmetiyle etkin pencereyi kontrol eder ve seçilen konumlara dokunma gönderir. Deneysel can kontrolü açıkken ekran görüntüsünü cihazda işler. Görüntüyü kaydetmez. İnternet izni yoktur. Bu izinler geniş kapsamlıdır. Kodu ve kaynağını doğrulamadan hizmeti açmayın. Yalnızca otomasyona izin verilen ortamlarda kullanın. Oyun kurallarını ihlal etmek hesap cezasına yol açabilir.
+- 1536 × 709 oranındaki yatay arayüzü esas alır. Mini haritanın merkezindeki kırmızı noktaları ve karakterin çevresindeki kırmızı adları arar. Yakın hedef sinyali yokken beceri ve saldırı bekler. Zamanı gelen beceriler arasında en az 650 ms bekler. Beceri ikonunun yeniden hazır olduğunu oyundan doğrulamaz.
+- Geçiş, en az 9 saniye ve üç ardışık hedefsiz okumadan sonra başlar. Belirlenen oda süresi 20 saniye aşılırsa durur. Mini harita değişimini hareket göstergesi olarak kullanır. Değişim yetersizse isteğe bağlı olarak kaydı bir kez daha uygular, sonra durur. Kesin oda konumunu bulamaz veya kendi yolunu çizemez.
+- EXP değerleri art arda tutarlı okumalardan hesaplanır. En az bir dakikanın ardından saat başına seviye yüzdesi artışı gösterilir. Rakam okuma ve seviye geçişi tahmini yanılabilir.
+- Can sıfır görünürse olası ölüm, ekran işaretleri kaybolursa olası bağlantı veya arayüz sorunu olarak durur. Cihazın aktif ağı yoksa da durur. Ağ açıkken sunucunun yanıt vermediğini kesin anlayamaz. Menüler her zaman yakalanamaz. Cihaz destekliyorsa sıcaklık ve pil durumu izlenir. Uyarı titreşim ve durum satırıyla verilir. Geçmiş özeti ayarlarda görünür.
+- Akıllı mod kapalıyken görsel kontroller devre dışıdır. Zamanlayıcı, cihaz ve ön plan kontrolleri devam eder. Başlamış bir hareket durma anında tamamlanabilir. Gözetimsiz kullanmayın. Otomatik giriş, dirilme veya doğrulama geçme yoktur.
 
-1. İlk testte rota ve can kontrolünü kapalı tutun. Beceri sürelerini kendi ekranınıza göre ayarlayın.
-2. Oyunu yatay tam ekranda açın. Kurulum panelinde etkin becerilerin her birini seçip ilgili simgenin ortasına dokunun. Oyun kendi saldırısını yapıyorsa ek saldırıyı kapalı bırakın.
-3. Başlat ile kısa ve gözetimli bir deneme yapın. Dur ile durdurun.
-4. Üç odalı modda A → B, B → C ve C → A geçişlerini sırasıyla kaydedin. Her harekette parmağınızı kaldırınca hareket oyuna iletilir. Varınca Bitir düğmesine basın. Tek parmaklı hareketleri 12 saniye ile sınırlayın. Tura A konumunda başlayın.
-5. Oyun arka plana geçince veya cihaz kilitlenince çalışma durur. Hareket sırasında başlamış bir dokunma tamamlanabilir. Kamera veya karakter konumu değişince rota sapabilir. Uygulama oda, ölüm, bağlantı kesintisi veya oyun içi pencereleri tanımaz. Can tahmini piksel rengine dayalıdır ve yanılabilir.
+## Derleme
 
-## Geliştirme
-
-JDK 17, Gradle 8.9 ve Android SDK 35 ile `gradle :app:assembleDebug` çalıştırın. `bash tests/run-tests.sh` temel zamanlama ve rota kontrollerini, Java sözdizimini ve XML dosyalarını denetler. Derleme ve imza denetimi gerçek cihazdaki çalışmayı doğrulamaz.
+JDK 17, Gradle 8.9 ve Android SDK 35 ile `gradle :app:assembleDebug` çalıştırın. `bash tests/run-tests.sh` yerel mantık kontrollerini, Java sözdizimini ve XML dosyalarını denetler. GitHub Actions test anahtarıyla imzalanmış APK'yı doğrular. Test anahtarları farklı çalışmalarda değişebilir.
