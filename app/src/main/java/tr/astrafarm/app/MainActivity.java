@@ -36,7 +36,7 @@ public final class MainActivity extends Activity {
         status.addView(text("Bağlantı",19,TEXT,true)); serviceStatus=text("Kontrol ediliyor…",15,MUTED,false);status.addView(serviceStatus);
         calStatus=text("Kalibrasyon yok",14,MUTED,false);status.addView(calStatus);
         consent=check("Oyun kurallarını kontrol ettim; otomasyon iznim var ve hesap riski bana ait.",prefs.consent()); status.addView(consent);
-        consent.setOnCheckedChangeListener((b,v)->{prefs.consent(v);if(!v&&FarmService.instance!=null)FarmService.instance.emergencyStop("Onay kaldırıldı");});
+        consent.setOnCheckedChangeListener((buttonView,v)->{prefs.consent(v);if(!v&&FarmService.instance!=null)FarmService.instance.emergencyStop("Onay kaldırıldı");});
         button(status,"Erişilebilirlik ayarlarını aç",false,()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         LinearLayout skills=card();skills.addView(text("Beceriler",19,TEXT,true));
         skills.addView(text("Süreleri kendi beceri bekleme sürelerine göre ayarla. Noktaları oyun içinde seç.",13,MUTED,false));
